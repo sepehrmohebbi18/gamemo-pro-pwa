@@ -5,8 +5,7 @@ import './index.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // در حالت توسعه یا بدون HTTPS ممکن است رجیستر نشود
+    navigator.serviceWorker.register('sw.js').catch(() => {
     });
   });
 }
