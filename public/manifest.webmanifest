@@ -2,7 +2,7 @@
   "name": "گیم‌نت پرو — مدیریت هوشمند گیم‌سنتر",
   "short_name": "گیم‌نت پرو",
   "description": "پنل آفلاین‌اول صندوقدار گیم‌نت: تایمر زنده، تسویه و دُنگ، بوفه، کیف پول، تورنمنت و رزرو",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "dir": "rtl",
   "lang": "fa-IR",
@@ -10,7 +10,7 @@
   "theme_color": "#0070D1",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
