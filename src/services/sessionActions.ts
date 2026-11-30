@@ -868,8 +868,9 @@ export async function addShiftExpense(params: {
 }): Promise<void> {
   const op = await getOperator();
   const shiftId = await getOrCreateActiveShiftId();
+  const expenseId = generateId('exp');
   await db.expenses.put({
-    id: generateId('exp'),
+    id: expenseId,
     title: params.title.trim(),
     category: params.category,
     amountToman: params.amountToman,
@@ -877,6 +878,20 @@ export async function addShiftExpense(params: {
     shiftId,
     operatorId: op.operatorId,
     createdAtMs: Date.now()
+  });
+
+  await appendAuditLog({
+    operatorId: op.operatorId,
+    operatorName: op.operatorName,
+    actionType: 'EXPENSE_RECORDED',
+    severity: params.amountToman >= 500000 ? 'WARNING' : 'INFO',
+    description: `ثبت هزینه «${params.title.trim()}» به مبلغ ${toPersianDigits(params.amountToman)} تومان (${params.paidFrom === 'CASH_DRAWER' ? 'از کشوی نقد' : 'از کارت/بانک'})`,
+    metadata: {
+      expenseId,
+      category: params.category,
+      amountToman: params.amountToman,
+      paidFrom: params.paidFrom
+    }
   });
 }
 
