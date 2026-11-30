@@ -5,7 +5,9 @@ import './index.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
+    // مسیر نسبی: هم در dev (ریشه) و هم زیر /gamemo-pro-pwa/ در GitHub Pages درست کار می‌کند
     navigator.serviceWorker.register('sw.js').catch(() => {
+      // در حالت توسعه یا بدون HTTPS ممکن است رجیستر نشود
     });
   });
 }

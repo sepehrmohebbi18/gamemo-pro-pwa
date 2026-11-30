@@ -25,6 +25,26 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* نور آبی ملایم پس‌زمینه به سبک پلی‌استیشن */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -10% -15%;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    var(--ps-ambient-wave),
+    radial-gradient(620px 320px at 72% 28%, rgba(0, 112, 209, 0.11), transparent 70%),
+    radial-gradient(540px 280px at 25% 74%, rgba(0, 140, 255, 0.08), transparent 72%);
+  filter: blur(42px);
+  transform: rotate(-4deg);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
 button,
 input,
 select,
