@@ -395,7 +395,8 @@ export type AuditActionType =
   | 'SHIFT_CLOSED'
   | 'SHIFT_DISCREPANCY'
   | 'WALLET_ADJUSTED'
-  | 'RESERVATION_CANCELED';
+  | 'RESERVATION_CANCELED'
+  | 'EXPENSE_RECORDED';
 
 export interface AuditLog {
   id: string;
