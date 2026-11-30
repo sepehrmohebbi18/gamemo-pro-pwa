@@ -16,11 +16,16 @@ export function SettingsPage({
   const tariffs = useLiveQuery(() => db.tariffs.toArray(), []) ?? [];
   const stations = useLiveQuery(() => db.stations.orderBy('sortOrder').toArray(), []) ?? [];
 
-  const [backupPassword, setBackupPassword] = useState('gamemo-1405');
+  const [backupPassword, setBackupPassword] = useState('');
+  const canUseBackup = backupPassword.length >= 4;
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [editingTariff, setEditingTariff] = useState<Tariff | null>(null);
 
   const handleExportBackup = async () => {
+    if (!canUseBackup) {
+      setStatusMsg('برای بکاپ، رمزی با حداقل ۴ کاراکتر وارد کنید.');
+      return;
+    }
     try {
       const blob = await exportEncryptedSnapshot(backupPassword);
       const url = URL.createObjectURL(blob);
@@ -38,6 +43,11 @@ export function SettingsPage({
   const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!canUseBackup) {
+      setStatusMsg('برای بازیابی بکاپ، رمز آن را با حداقل ۴ کاراکتر وارد کنید.');
+      e.target.value = '';
+      return;
+    }
     try {
       const buffer = await file.arrayBuffer();
       await importEncryptedSnapshot(buffer, backupPassword);
@@ -94,17 +104,28 @@ export function SettingsPage({
             <input
               className="input ltr"
               type="password"
+              placeholder="رمز جدید بکاپ را وارد کنید"
+              autoComplete="new-password"
               value={backupPassword}
               onChange={(e) => setBackupPassword(e.target.value)}
             />
+            {!canUseBackup && (
+              <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
+                رمز پیش‌فرض حذف شد — برای دانلود یا بازیابی بکاپ، رمزی با حداقل ۴ کاراکتر وارد کنید.
+              </div>
+            )}
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleExportBackup}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={handleExportBackup} disabled={!canUseBackup}>
               دانلود بکاپ رمزنگاری‌شده (.gamemo.enc)
             </button>
-            <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>
+            <label
+              className="btn btn-ghost btn-sm"
+              style={{ cursor: canUseBackup ? 'pointer' : 'not-allowed', opacity: canUseBackup ? 1 : 0.5 }}
+              aria-disabled={!canUseBackup}
+            >
               بازیابی از فایل بکاپ
-              <input type="file" accept=".enc" style={{ display: 'none' }} onChange={handleImportBackup} />
+              <input type="file" accept=".enc" style={{ display: 'none' }} onChange={handleImportBackup} disabled={!canUseBackup} />
             </label>
           </div>
           {settings?.lastBackupAtMs && (
