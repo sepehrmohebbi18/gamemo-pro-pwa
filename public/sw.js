@@ -21,6 +21,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Network-first for navigation, cache-first for static assets
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -33,6 +35,7 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
