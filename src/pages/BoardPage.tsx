@@ -177,7 +177,7 @@ export function BoardPage({
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      style={{ minHeight: 34, padding: '4px 10px', fontSize: 12 }}
+                      style={{ padding: '4px 10px', fontSize: 12 }}
                       onClick={() => setManageTarget({ station: st, session })}
                     >
                       مدیریت

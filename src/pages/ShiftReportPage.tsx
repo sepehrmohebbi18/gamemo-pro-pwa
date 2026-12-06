@@ -91,7 +91,7 @@ export function ShiftReportPage({
         </div>
       </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: 16, marginBottom: 24 }}>
+      <div className="cards-grid" style={{ marginBottom: 24 }}>
         {/* بستن شیفت */}
         <div className="panel-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <h3 style={{ fontSize: 18, fontWeight: 700 }}>بستن صندوق و تسویه شیفت</h3>

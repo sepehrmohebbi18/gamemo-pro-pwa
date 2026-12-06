@@ -128,7 +128,7 @@ export function CheckoutPage({ nowMs, selectedSessionId, onSelectSession, metric
       {!currentSession || !billing ? (
         <div className="panel-surface">در حال حاضر هیچ سشن فعالی برای تسویه وجود ندارد.</div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: 16 }}>
+        <div className="cards-grid">
           {/* ستون صورت‌حساب */}
           <div className="panel-surface" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

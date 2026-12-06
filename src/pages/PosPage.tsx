@@ -131,7 +131,7 @@ export function PosPage({
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.5fr) minmax(300px, 1fr)', gap: 16 }}>
+      <div className="split-grid split-grid-pos">
         {/* گرید کالاها */}
         <div>
           <div className="tabs-row">
@@ -154,7 +154,7 @@ export function PosPage({
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))', gap: 12 }}>
+          <div className="product-grid">
             {visibleProducts.map((prod) => {
               const lowStock = prod.stockQty <= prod.minStockAlert;
               const inCart = cart[prod.id] ?? 0;
@@ -173,7 +173,7 @@ export function PosPage({
                   <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
                     میانگین موزون (WAC): <span className="num">{formatToman(prod.weightedAverageCost)}</span>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+                  <div className="product-actions" style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"

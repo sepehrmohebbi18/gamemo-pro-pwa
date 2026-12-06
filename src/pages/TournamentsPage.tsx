@@ -140,7 +140,7 @@ export function TournamentsPage() {
       {!activeTournament ? (
         <div className="panel-surface">هنوز تورنمنتی ثبت نشده است.</div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(280px, 1fr)', gap: 16 }}>
+        <div className="split-grid split-grid-tourn">
           <div className="panel-surface" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
               <div>

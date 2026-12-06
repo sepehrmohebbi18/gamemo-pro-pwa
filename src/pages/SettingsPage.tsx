@@ -65,7 +65,7 @@ export function SettingsPage({
 
       {statusMsg && <div className="alert-banner alert-info">{statusMsg}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, marginBottom: 24 }}>
+      <div className="cards-grid cards-grid-300" style={{ marginBottom: 24 }}>
         <div className="panel-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <h3 style={{ fontSize: 18, fontWeight: 700 }}>تنظیمات عمومی و نمایش</h3>
           <div className="field">

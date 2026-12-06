@@ -76,10 +76,10 @@ export function ReservationsPage({
       {feedback && <div className="alert-banner alert-info">{feedback}</div>}
 
       {/* تایم‌لاین روز: محور ۱۲ چپ تا ۲۳ راست مطابق قانون جهت اعداد */}
-      <div className="panel-surface" style={{ marginBottom: 24, overflowX: 'auto' }}>
-        <div style={{ minWidth: 740 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', alignItems: 'center', marginBottom: 10 }}>
-            <div style={{ fontSize: 12, color: 'var(--text-2)', fontWeight: 600 }}>ایستگاه / ساعت</div>
+      <div className="panel-surface timeline-scroll" style={{ marginBottom: 24 }}>
+        <div className="timeline-inner">
+          <div className="timeline-row" style={{ marginBottom: 10 }}>
+            <div className="timeline-label" style={{ fontSize: 12, color: 'var(--text-2)', fontWeight: 600 }}>ایستگاه / ساعت</div>
             <div
               dir="ltr"
               style={{
@@ -102,15 +102,13 @@ export function ReservationsPage({
             return (
               <div
                 key={st.id}
+                className="timeline-row"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '150px 1fr',
-                  alignItems: 'center',
                   borderTop: '1px solid var(--surface-border)',
                   minHeight: 48
                 }}
               >
-                <div style={{ fontSize: 13, fontWeight: 600, paddingInlineEnd: 8 }}>{st.name}</div>
+                <div className="timeline-label" style={{ fontSize: 13, fontWeight: 600 }}>{st.name}</div>
                 <div dir="ltr" style={{ position: 'relative', height: 36, background: 'var(--surface-2)', borderRadius: 8 }}>
                   {stReservations.map((res) => {
                     const startOffsetHours = Math.max(0, res.startHour + res.startMinute / 60 - 12);
