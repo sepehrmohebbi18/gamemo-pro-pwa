@@ -194,12 +194,33 @@ export interface WalletLedgerEntry {
   createdAtMs: number;
 }
 
+export interface DongPersonBuffetItem {
+  productId?: string;
+  name: string;
+  qty: number;
+  amountToman: number;
+}
+
+export interface DongPersonBreakdown {
+  label: string;
+  gameShareToman: number;
+  buffetShareToman: number;
+  totalToman: number;
+  buffetItems: DongPersonBuffetItem[];
+}
+
 export interface DongBreakdown {
   people: number;
   perPersonExactToman: number;
   amountsToman: number[];
   perPersonRoundedUpToman: number;
   roundingExtraToman: number;
+  /** Per-person split (game dong + own buffet). Absent on invoices issued before this feature. */
+  persons?: DongPersonBreakdown[];
+  /** Discount-adjusted game portion that was split equally. */
+  gamePortionToman?: number;
+  /** Discount-adjusted buffet portion distributed per person. */
+  buffetPortionToman?: number;
 }
 
 export interface Invoice {

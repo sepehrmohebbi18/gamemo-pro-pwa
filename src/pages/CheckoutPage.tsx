@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
 import { calculateSessionBilling } from '../services/billingEngine';
-import { calculateDong } from '../services/dongCalculator';
+import { calculateDongWithBuffet } from '../services/dongCalculator';
 import { settleSessionAndCreateInvoice } from '../services/sessionActions';
 import { formatShamsiDateTime, formatToman, toPersianDigits } from '../utils/persian';
 
@@ -34,6 +34,8 @@ export function CheckoutPage({ nowMs, selectedSessionId, onSelectSession, metric
 
   const [discountToman, setDiscountToman] = useState<number>(0);
   const [dongPeople, setDongPeople] = useState<number>(4);
+  // Buffet unit assignment per product: assignedQty[personIndex]. Default: all on person 1.
+  const [buffetAssignments, setBuffetAssignments] = useState<Record<string, number[]>>({});
   const [cashToman, setCashToman] = useState<number>(0);
   const [posToman, setPosToman] = useState<number>(0);
   const [cardToCardToman, setCardToCardToman] = useState<number>(0);
@@ -44,7 +46,71 @@ export function CheckoutPage({ nowMs, selectedSessionId, onSelectSession, metric
   const [settling, setSettling] = useState(false);
 
   const payable = billing ? Math.max(0, billing.grandTotalToman - discountToman) : 0;
-  const dong = calculateDong(payable, dongPeople);
+
+  const genericNames = ['مشتری عبوری', 'مشتری', 'مهمان', ''];
+  const savedName = currentCustomer?.fullName?.trim();
+  const sessionName = currentSession?.customerName?.trim() ?? '';
+  const firstPersonLabel =
+    savedName || (genericNames.includes(sessionName) ? `مشتری ${toPersianDigits(1)}` : sessionName);
+  const peopleLabels = Array.from({ length: dongPeople }, (_, i) =>
+    i === 0 ? firstPersonLabel : `مشتری ${toPersianDigits(i + 1)}`
+  );
+
+  const normalizeAssignment = (productId: string, qty: number): number[] => {
+    const raw = buffetAssignments[productId] ?? [];
+    const assigned = Array.from({ length: dongPeople }, (_, i) => Math.max(0, Math.floor(raw[i] ?? 0)));
+    const sum = assigned.reduce((a, b) => a + b, 0);
+    if (sum > qty) {
+      let excess = sum - qty;
+      for (let i = dongPeople - 1; i >= 0 && excess > 0; i--) {
+        const take = Math.min(assigned[i], excess);
+        assigned[i] -= take;
+        excess -= take;
+      }
+    } else if (sum < qty) {
+      assigned[0] += qty - sum;
+    }
+    return assigned;
+  };
+
+  const moveBuffetUnit = (productId: string, qty: number, personIdx: number, delta: 1 | -1) => {
+    const assigned = normalizeAssignment(productId, qty);
+    if (delta === 1) {
+      // Take one unit from person 1 if possible, otherwise from whoever holds the most.
+      let donor = -1;
+      if (personIdx !== 0 && assigned[0] > 0) donor = 0;
+      else {
+        let best = 0;
+        assigned.forEach((count, i) => {
+          if (i !== personIdx && count > best) { best = count; donor = i; }
+        });
+      }
+      if (donor === -1) return;
+      assigned[donor] -= 1;
+      assigned[personIdx] += 1;
+    } else {
+      if (assigned[personIdx] === 0) return;
+      const recipient = personIdx === 0 ? 1 : 0;
+      if (recipient >= dongPeople) return;
+      assigned[personIdx] -= 1;
+      assigned[recipient] += 1;
+    }
+    setBuffetAssignments((prev) => ({ ...prev, [productId]: assigned }));
+  };
+
+  const dong = calculateDongWithBuffet({
+    gameTotalToman: billing ? billing.finalRoundedToman + billing.specialServicesToman : 0,
+    discountToman,
+    peopleLabels,
+    buffetItems: (currentSession?.buffetItems ?? []).map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      qty: item.qty,
+      unitPrice: item.unitPrice,
+      assignedQty: normalizeAssignment(item.productId, item.qty)
+    }))
+  });
+  const dongPersonsTotal = dong.amountsToman.reduce((a, b) => a + b, 0);
 
   useEffect(() => {
     if (!currentSession || !billing) return;
@@ -56,6 +122,7 @@ export function CheckoutPage({ nowMs, selectedSessionId, onSelectSession, metric
     setCardToCardToman(0);
     setWalletToman(0);
     setCreditDebtToman(0);
+    setBuffetAssignments({});
     setErrorMsg(null);
   }, [currentSession?.id]);
 
@@ -85,6 +152,7 @@ export function CheckoutPage({ nowMs, selectedSessionId, onSelectSession, metric
         tariff: currentTariff,
         discountToman,
         dongPeople,
+        dongBreakdown: dong,
         payments: {
           cashToman,
           posToman,
@@ -226,20 +294,105 @@ export function CheckoutPage({ nowMs, selectedSessionId, onSelectSession, metric
                 ))}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-                <span>سهم دقیق هر نفر:</span>
+                <span>سهم بازی هر نفر (دقیق):</span>
                 <b className="num">{formatToman(dong.perPersonExactToman)}</b>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, marginTop: 4 }}>
-                <span>سهم رند به بالا (گام ۱٬۰۰۰):</span>
+                <span>سهم بازی رند به بالا (گام ۱٬۰۰۰):</span>
                 <b className="num" style={{ color: 'var(--accent)' }}>
                   {formatToman(dong.perPersonRoundedUpToman)}
                 </b>
               </div>
-              {dong.roundingExtraToman > 0 && (
-                <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>
-                  مابه التفاوت رند: <span className="num">{formatToman(dong.roundingExtraToman)}</span>
+
+              {dongPeople > 1 && currentSession.buffetItems.length > 0 && (
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>بوفه هر نفر</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 10 }}>
+                    پیش‌فرض همه اقلام روی نفر اول است. با دکمه + زیر اسم هر نفر، یک عدد از آن قلم به او
+                    منتقل می‌شود و با دکمه − یک عدد از او کم می‌شود.
+                  </div>
+                  {currentSession.buffetItems.map((item) => {
+                    const assigned = normalizeAssignment(item.productId, item.qty);
+                    return (
+                      <div key={item.productId} style={{ marginBottom: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                          <span>
+                            {item.name} × <span className="num">{toPersianDigits(item.qty)}</span>
+                          </span>
+                          <b className="num">{formatToman(item.unitPrice)} / عدد</b>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {peopleLabels.map((label, personIdx) => (
+                            <div
+                              key={personIdx}
+                              style={{
+                                flex: '1 1 140px',
+                                border: '1px solid var(--surface-border)',
+                                borderRadius: 10,
+                                padding: '6px 8px'
+                              }}
+                            >
+                              <div style={{ fontSize: 12, color: 'var(--text-2)', marginBottom: 4 }}>{label}</div>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                                <button
+                                  type="button"
+                                  aria-label={`کم کردن یک ${item.name} از ${label}`}
+                                  disabled={assigned[personIdx] === 0}
+                                  onClick={() => moveBuffetUnit(item.productId, item.qty, personIdx, -1)}
+                                  style={{ minWidth: 44, minHeight: 44, fontSize: 18, borderRadius: 8 }}
+                                >
+                                  −
+                                </button>
+                                <b className="num" style={{ fontSize: 16 }}>
+                                  {toPersianDigits(assigned[personIdx])}
+                                </b>
+                                <button
+                                  type="button"
+                                  aria-label={`اضافه کردن یک ${item.name} به ${label}`}
+                                  disabled={assigned[personIdx] >= item.qty}
+                                  onClick={() => moveBuffetUnit(item.productId, item.qty, personIdx, 1)}
+                                  style={{ minWidth: 44, minHeight: 44, fontSize: 18, borderRadius: 8 }}
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
+
+              <div style={{ marginTop: 14, borderTop: '1px solid var(--surface-border)', paddingTop: 10 }}>
+                {(dong.persons ?? []).map((person, i) => (
+                  <div key={i} style={{ padding: '6px 0', borderBottom: '1px dashed var(--surface-border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
+                      <b>{person.label}</b>
+                      <b className="num" style={{ color: 'var(--accent)' }}>
+                        {formatToman(person.totalToman)}
+                      </b>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>
+                      سهم بازی <span className="num">{formatToman(person.gameShareToman)}</span>
+                      {' + بوفه '}
+                      <span className="num">{formatToman(person.buffetShareToman)}</span>
+                      {person.buffetItems.length > 0 &&
+                        ` (${person.buffetItems.map((b) => `${b.name} × ${toPersianDigits(b.qty)}`).join('، ')})`}
+                    </div>
+                  </div>
+                ))}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginTop: 8 }}>
+                  <span>جمع سهم همه نفرها:</span>
+                  <b className="num">{formatToman(dongPersonsTotal)}</b>
+                </div>
+                {dong.roundingExtraToman > 0 && (
+                  <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>
+                    شامل مابه‌التفاوت رند سهم بازی: <span className="num">{formatToman(dong.roundingExtraToman)}</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="panel-surface-alt">

@@ -3,11 +3,12 @@ import { formatShamsiDate, generateId, toPersianDigits } from '../utils/persian'
 import { appendAuditLog } from './auditLogService';
 import { calculateSessionBilling } from './billingEngine';
 import { enqueueSyncOutbox } from './cloudBackupAndSync';
-import { calculateDong } from './dongCalculator';
+import { calculateDong, calculateDongWithBuffet } from './dongCalculator';
 import { switchStationRelay } from './hardwareRelayEngine';
 import type {
   BuffetProduct,
   Customer,
+  DongBreakdown,
   Expense,
   GameSession,
   Invoice,
@@ -395,6 +396,8 @@ export async function settleSessionAndCreateInvoice(params: {
   discountToman: number;
   discountCode?: string;
   dongPeople: number;
+  /** Per-person breakdown from checkout UI (labels + buffet assignment). Recomputed here against fresh billing. */
+  dongBreakdown?: DongBreakdown;
   payments: {
     cashToman: number;
     posToman: number;
@@ -410,7 +413,7 @@ export async function settleSessionAndCreateInvoice(params: {
   const discountToman = Math.max(0, Math.min(billing.grandTotalToman, Math.round(params.discountToman)));
   const totalPayableToman = Math.max(0, billing.grandTotalToman - discountToman);
 
-  const dong = params.dongPeople > 1 ? calculateDong(totalPayableToman, params.dongPeople) : undefined;
+  const dong = buildInvoiceDong(params, billing, discountToman, totalPayableToman);
   const customer = params.session.customerId ? await db.customers.get(params.session.customerId) : undefined;
 
   if (params.payments.walletDeductToman > 0) {
@@ -563,6 +566,48 @@ export async function settleSessionAndCreateInvoice(params: {
   });
 
   return invoice;
+}
+
+/**
+ * Build the invoice dong breakdown. When checkout supplied a per-person
+ * breakdown whose people count matches, recompute it against the fresh
+ * billing (labels and buffet unit assignment are taken from it, amounts are
+ * never trusted from the UI). Otherwise fall back to the plain equal split.
+ */
+function buildInvoiceDong(
+  params: { session: GameSession; dongPeople: number; dongBreakdown?: DongBreakdown },
+  billing: ReturnType<typeof calculateSessionBilling>,
+  discountToman: number,
+  totalPayableToman: number
+): DongBreakdown | undefined {
+  if (params.dongPeople <= 1) return undefined;
+  const provided = params.dongBreakdown;
+  if (provided?.persons && provided.people === params.dongPeople && provided.persons.length === params.dongPeople) {
+    const buffetItems = params.session.buffetItems.map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      qty: item.qty,
+      unitPrice: item.unitPrice,
+      assignedQty: provided.persons!.map((person) => {
+        const entry = person.buffetItems.find(
+          (b) => (b.productId ? b.productId === item.productId : b.name === item.name)
+        );
+        return entry?.qty ?? 0;
+      })
+    }));
+    const assignmentValid = buffetItems.every(
+      (item) => item.assignedQty.reduce((a, b) => a + b, 0) === item.qty
+    );
+    if (assignmentValid) {
+      return calculateDongWithBuffet({
+        gameTotalToman: billing.finalRoundedToman + billing.specialServicesToman,
+        discountToman,
+        peopleLabels: provided.persons.map((person) => person.label),
+        buffetItems
+      });
+    }
+  }
+  return calculateDong(totalPayableToman, params.dongPeople);
 }
 
 export async function createWalkInBuffetInvoice(params: {
